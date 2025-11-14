@@ -10,8 +10,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PrimeMode - Foco e Disciplina",
-  description: "Gerencie seu foco e produtividade com sessões Pomodoro e metas diárias",
+  title: "Primal Nutrition Planner - Dieta Ancestral",
+  description: "Cardápios primitivos otimizados para energia, foco e testosterona. Protocolos ancestrais completos.",
 };
 
 export default function RootLayout({
