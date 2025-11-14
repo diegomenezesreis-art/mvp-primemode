@@ -4,12 +4,14 @@ import { useState, useEffect } from "react"
 import { 
   Beef, Sun, Dumbbell, Moon, Zap, Target, TrendingUp, 
   Clock, Calendar, Check, Plus, ChevronRight, User, LogOut,
-  Flame, Droplets, Apple, Egg, Coffee, Sparkles, Brain
+  Flame, Droplets, Apple, Egg, Coffee, Sparkles, Brain,
+  Trophy, Award, Share2, Video, MessageCircle, Bell,
+  Star, Crown, Swords, Shield, Heart, Footprints
 } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 import { supabase } from "@/lib/supabase"
 import { toast, Toaster } from "sonner"
-import { format, startOfWeek } from "date-fns"
+import { format } from "date-fns"
 import Link from "next/link"
 
 // ============================================
@@ -55,13 +57,22 @@ interface DailyProtocol {
   focus_level?: number
 }
 
-interface PrimalFood {
+interface UserStats {
+  daily_score: number
+  weekly_streak: number
+  total_points: number
+  rank: number
+  level: number
+  challenges_completed: number
+}
+
+interface Challenge {
   id: string
-  name: string
-  category: string
-  calories_per_100g: number
-  protein_per_100g: number
-  benefits: string[]
+  title: string
+  description: string
+  points: number
+  completed: boolean
+  icon: any
 }
 
 // ============================================
@@ -70,7 +81,7 @@ interface PrimalFood {
 
 export default function PrimalNutritionPlanner() {
   const { user, loading: authLoading, signOut } = useAuth()
-  const [currentView, setCurrentView] = useState<"dashboard" | "meal-plan" | "protocols">("dashboard")
+  const [currentView, setCurrentView] = useState<"dashboard" | "meal-plan" | "protocols" | "challenges" | "ranking" | "ai-mentor">("dashboard")
   
   // Estados de dados
   const [mealPlan, setMealPlan] = useState<MealPlan | null>(null)
@@ -81,8 +92,53 @@ export default function PrimalNutritionPlanner() {
     dopamine_ritual_completed: false,
     evening_routine_completed: false,
   })
-  const [primalFoods, setPrimalFoods] = useState<PrimalFood[]>([])
+  const [userStats, setUserStats] = useState<UserStats>({
+    daily_score: 0,
+    weekly_streak: 3,
+    total_points: 1250,
+    rank: 42,
+    level: 8,
+    challenges_completed: 12
+  })
   const [loading, setLoading] = useState(false)
+  const [showShareModal, setShowShareModal] = useState(false)
+  const [showNotifications, setShowNotifications] = useState(false)
+
+  // Desafios diários
+  const [challenges, setChallenges] = useState<Challenge[]>([
+    {
+      id: '1',
+      title: 'Guerreiro do Sol',
+      description: '30 minutos de exposição solar',
+      points: 50,
+      completed: false,
+      icon: Sun
+    },
+    {
+      id: '2',
+      title: 'Força Primitiva',
+      description: 'Complete o microtreino',
+      points: 100,
+      completed: false,
+      icon: Dumbbell
+    },
+    {
+      id: '3',
+      title: 'Carnívoro Supremo',
+      description: 'Consuma 150g+ de proteína',
+      points: 75,
+      completed: false,
+      icon: Beef
+    },
+    {
+      id: '4',
+      title: 'Ritual Ancestral',
+      description: 'Complete o ritual matinal',
+      points: 80,
+      completed: false,
+      icon: Sparkles
+    }
+  ])
 
   // ============================================
   // CARREGAR DADOS DO SUPABASE
@@ -91,23 +147,9 @@ export default function PrimalNutritionPlanner() {
   useEffect(() => {
     if (user) {
       loadTodayData()
-      loadPrimalFoods()
+      calculateDailyScore()
     }
-  }, [user])
-
-  const loadPrimalFoods = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('primal_foods')
-        .select('*')
-        .order('category')
-
-      if (error) throw error
-      if (data) setPrimalFoods(data)
-    } catch (error) {
-      console.error('Erro ao carregar alimentos:', error)
-    }
-  }
+  }, [user, dailyProtocol, mealPlan])
 
   const loadTodayData = async () => {
     if (!user) return
@@ -164,6 +206,51 @@ export default function PrimalNutritionPlanner() {
   }
 
   // ============================================
+  // SISTEMA DE GAMIFICAÇÃO
+  // ============================================
+
+  const calculateDailyScore = () => {
+    let score = 0
+    
+    // Pontos por cardápio gerado
+    if (mealPlan) score += 50
+    
+    // Pontos por protocolos completados
+    if (dailyProtocol.dopamine_ritual_completed) score += 80
+    if (dailyProtocol.workout_completed) score += 100
+    if (dailyProtocol.evening_routine_completed) score += 70
+    if (dailyProtocol.morning_sun_minutes >= 20) score += 50
+    
+    // Pontos por métricas
+    if (dailyProtocol.sleep_quality && dailyProtocol.sleep_quality >= 8) score += 40
+    if (dailyProtocol.energy_level && dailyProtocol.energy_level >= 8) score += 30
+    if (dailyProtocol.focus_level && dailyProtocol.focus_level >= 8) score += 30
+    
+    setUserStats(prev => ({ ...prev, daily_score: score }))
+    
+    // Atualizar desafios
+    updateChallenges()
+  }
+
+  const updateChallenges = () => {
+    setChallenges(prev => prev.map(challenge => {
+      if (challenge.id === '1' && dailyProtocol.morning_sun_minutes >= 30) {
+        return { ...challenge, completed: true }
+      }
+      if (challenge.id === '2' && dailyProtocol.workout_completed) {
+        return { ...challenge, completed: true }
+      }
+      if (challenge.id === '3' && mealPlan && mealPlan.total_protein >= 150) {
+        return { ...challenge, completed: true }
+      }
+      if (challenge.id === '4' && dailyProtocol.dopamine_ritual_completed) {
+        return { ...challenge, completed: true }
+      }
+      return challenge
+    }))
+  }
+
+  // ============================================
   // GERAR CARDÁPIO PRIMITIVO
   // ============================================
 
@@ -171,7 +258,6 @@ export default function PrimalNutritionPlanner() {
     setLoading(true)
     
     try {
-      // Cardápio primitivo otimizado para testosterona, energia e foco
       const newMealPlan: MealPlan = {
         date: format(new Date(), 'yyyy-MM-dd'),
         breakfast: {
@@ -198,7 +284,6 @@ export default function PrimalNutritionPlanner() {
       }
 
       if (user) {
-        // Salvar no banco
         const { data, error } = await supabase
           .from('daily_meal_plans')
           .upsert({
@@ -219,7 +304,7 @@ export default function PrimalNutritionPlanner() {
       }
 
       setMealPlan(newMealPlan)
-      toast.success('Cardápio primitivo gerado com sucesso!')
+      toast.success('🔥 Cardápio primitivo gerado! +50 pontos')
     } catch (error) {
       console.error('Erro ao gerar cardápio:', error)
       toast.error('Erro ao gerar cardápio')
@@ -245,11 +330,30 @@ export default function PrimalNutritionPlanner() {
             ...updated,
           })
         
-        toast.success('Protocolo atualizado!')
+        toast.success('✅ Protocolo atualizado!')
       } catch (error) {
         console.error('Erro ao atualizar protocolo:', error)
       }
     }
+  }
+
+  // ============================================
+  // COMPARTILHAMENTO SOCIAL
+  // ============================================
+
+  const shareProgress = () => {
+    const text = `🔥 Meu score hoje no Primal Nutrition: ${userStats.daily_score} pontos!\n💪 Streak: ${userStats.weekly_streak} dias\n🏆 Rank: #${userStats.rank}\n\nDieta ancestral para máxima performance!`
+    
+    if (navigator.share) {
+      navigator.share({
+        title: 'Meu Progresso Primal',
+        text: text,
+      })
+    } else {
+      navigator.clipboard.writeText(text)
+      toast.success('📋 Copiado para área de transferência!')
+    }
+    setShowShareModal(false)
   }
 
   // ============================================
@@ -258,106 +362,202 @@ export default function PrimalNutritionPlanner() {
 
   const renderDashboard = () => (
     <div className="space-y-6">
-      {/* Hero Section */}
-      <div className="bg-gradient-to-br from-orange-600 to-red-700 rounded-2xl p-8 text-white">
-        <div className="flex items-center gap-4 mb-4">
-          <Flame className="w-12 h-12" />
-          <div>
-            <h2 className="text-3xl font-bold">Primal Nutrition Planner</h2>
-            <p className="text-white/90">Dieta ancestral para máxima performance</p>
+      {/* Hero Section com Score */}
+      <div className="relative bg-gradient-to-br from-[#1a1a1a] via-[#2d4a2b] to-[#1a1a1a] rounded-3xl p-8 text-white overflow-hidden border-2 border-[#d4a574]/30">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-[#d4a574]/10 rounded-full blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#2d4a2b]/20 rounded-full blur-3xl" />
+        
+        <div className="relative z-10">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-4">
+              <div className="p-4 bg-[#d4a574]/20 backdrop-blur-sm rounded-2xl border border-[#d4a574]/30">
+                <Flame className="w-10 h-10 text-[#d4a574]" />
+              </div>
+              <div>
+                <h2 className="text-3xl font-black tracking-tight">PRIMAL MODE</h2>
+                <p className="text-white/70 font-medium">Nível {userStats.level} • Guerreiro Ancestral</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="flex items-center gap-2 justify-end mb-1">
+                <Crown className="w-5 h-5 text-[#d4a574]" />
+                <span className="text-sm text-white/70">Rank</span>
+              </div>
+              <div className="text-4xl font-black text-[#d4a574]">#{userStats.rank}</div>
+            </div>
           </div>
-        </div>
-        <div className="grid grid-cols-3 gap-4 mt-6">
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 text-center">
-            <div className="text-3xl font-bold">{mealPlan?.total_calories || 0}</div>
-            <div className="text-sm text-white/80">Calorias Hoje</div>
-          </div>
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 text-center">
-            <div className="text-3xl font-bold">{mealPlan?.total_protein || 0}g</div>
-            <div className="text-sm text-white/80">Proteína</div>
-          </div>
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 text-center">
-            <div className="text-3xl font-bold">{dailyProtocol.morning_sun_minutes}min</div>
-            <div className="text-sm text-white/80">Sol Hoje</div>
+
+          <div className="grid grid-cols-4 gap-4">
+            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-4 text-center border border-white/10">
+              <div className="text-3xl font-black text-[#d4a574]">{userStats.daily_score}</div>
+              <div className="text-xs text-white/70 font-semibold mt-1">SCORE HOJE</div>
+            </div>
+            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-4 text-center border border-white/10">
+              <div className="flex items-center justify-center gap-1 mb-1">
+                <Flame className="w-5 h-5 text-orange-500" />
+                <div className="text-3xl font-black">{userStats.weekly_streak}</div>
+              </div>
+              <div className="text-xs text-white/70 font-semibold">DIAS STREAK</div>
+            </div>
+            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-4 text-center border border-white/10">
+              <div className="text-3xl font-black text-[#d4a574]">{userStats.total_points}</div>
+              <div className="text-xs text-white/70 font-semibold mt-1">PONTOS TOTAL</div>
+            </div>
+            <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-4 text-center border border-white/10">
+              <div className="text-3xl font-black">{userStats.challenges_completed}</div>
+              <div className="text-xs text-white/70 font-semibold mt-1">DESAFIOS</div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Cards de Ação Rápida */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Gerar Cardápio */}
-        <div 
-          onClick={() => setCurrentView("meal-plan")}
-          className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6 cursor-pointer hover:border-orange-500 transition-all group"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-3 bg-orange-50 dark:bg-orange-950/20 rounded-lg group-hover:scale-110 transition-transform">
-              <Beef className="w-6 h-6 text-orange-600" />
-            </div>
-            <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-orange-600 transition-colors" />
+      {/* Desafios Diários */}
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <Target className="w-6 h-6 text-[#d4a574]" />
+            <h3 className="text-xl font-black text-white">DESAFIOS DIÁRIOS</h3>
           </div>
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Cardápio do Dia</h3>
-          <p className="text-sm text-gray-500">Gere seu plano alimentar primitivo</p>
+          <button 
+            onClick={() => setCurrentView('challenges')}
+            className="text-sm font-bold text-[#d4a574] hover:text-[#e5b685] transition-colors"
+          >
+            Ver Todos →
+          </button>
         </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {challenges.slice(0, 4).map((challenge) => {
+            const Icon = challenge.icon
+            return (
+              <div 
+                key={challenge.id}
+                className={`relative p-4 rounded-xl border-2 transition-all ${
+                  challenge.completed 
+                    ? 'bg-[#2d4a2b]/20 border-[#2d4a2b]' 
+                    : 'bg-[#0f0f0f] border-[#2d4a2b]/30 hover:border-[#2d4a2b]/50'
+                }`}
+              >
+                {challenge.completed && (
+                  <div className="absolute top-2 right-2">
+                    <Check className="w-5 h-5 text-[#2d4a2b]" />
+                  </div>
+                )}
+                <div className="flex items-start gap-3">
+                  <div className={`p-3 rounded-lg ${challenge.completed ? 'bg-[#2d4a2b]/30' : 'bg-[#d4a574]/10'}`}>
+                    <Icon className={`w-5 h-5 ${challenge.completed ? 'text-[#2d4a2b]' : 'text-[#d4a574]'}`} />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-bold text-white mb-1">{challenge.title}</h4>
+                    <p className="text-sm text-gray-400 mb-2">{challenge.description}</p>
+                    <div className="flex items-center gap-2">
+                      <Star className="w-4 h-4 text-[#d4a574]" />
+                      <span className="text-sm font-bold text-[#d4a574]">+{challenge.points} pts</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
 
-        {/* Protocolos */}
-        <div 
-          onClick={() => setCurrentView("protocols")}
-          className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6 cursor-pointer hover:border-yellow-500 transition-all group"
+      {/* Ações Rápidas */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <button
+          onClick={() => setCurrentView("meal-plan")}
+          className="group relative bg-gradient-to-br from-[#1a1a1a] to-[#2d4a2b]/20 rounded-2xl p-6 border-2 border-[#2d4a2b]/30 hover:border-[#d4a574]/50 transition-all overflow-hidden"
         >
-          <div className="flex items-center justify-between mb-4">
-            <div className="p-3 bg-yellow-50 dark:bg-yellow-950/20 rounded-lg group-hover:scale-110 transition-transform">
-              <Target className="w-6 h-6 text-yellow-600" />
+          <div className="absolute top-0 right-0 w-32 h-32 bg-[#d4a574]/5 rounded-full blur-2xl group-hover:bg-[#d4a574]/10 transition-all" />
+          <div className="relative z-10">
+            <div className="p-3 bg-[#d4a574]/10 rounded-xl w-fit mb-4 group-hover:scale-110 transition-transform">
+              <Beef className="w-8 h-8 text-[#d4a574]" />
             </div>
-            <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-yellow-600 transition-colors" />
+            <h3 className="text-lg font-black text-white mb-2">CARDÁPIO</h3>
+            <p className="text-sm text-gray-400">Gere seu plano alimentar primitivo</p>
           </div>
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Protocolos Ancestrais</h3>
-          <p className="text-sm text-gray-500">Sol, treino, ritual matinal e sono</p>
-        </div>
+        </button>
+
+        <button
+          onClick={() => setCurrentView("protocols")}
+          className="group relative bg-gradient-to-br from-[#1a1a1a] to-[#2d4a2b]/20 rounded-2xl p-6 border-2 border-[#2d4a2b]/30 hover:border-[#d4a574]/50 transition-all overflow-hidden"
+        >
+          <div className="absolute top-0 right-0 w-32 h-32 bg-[#d4a574]/5 rounded-full blur-2xl group-hover:bg-[#d4a574]/10 transition-all" />
+          <div className="relative z-10">
+            <div className="p-3 bg-[#d4a574]/10 rounded-xl w-fit mb-4 group-hover:scale-110 transition-transform">
+              <Sun className="w-8 h-8 text-[#d4a574]" />
+            </div>
+            <h3 className="text-lg font-black text-white mb-2">PROTOCOLOS</h3>
+            <p className="text-sm text-gray-400">Rituais ancestrais diários</p>
+          </div>
+        </button>
+
+        <button
+          onClick={() => setCurrentView("ai-mentor")}
+          className="group relative bg-gradient-to-br from-[#1a1a1a] to-[#2d4a2b]/20 rounded-2xl p-6 border-2 border-[#2d4a2b]/30 hover:border-[#d4a574]/50 transition-all overflow-hidden"
+        >
+          <div className="absolute top-0 right-0 w-32 h-32 bg-[#d4a574]/5 rounded-full blur-2xl group-hover:bg-[#d4a574]/10 transition-all" />
+          <div className="relative z-10">
+            <div className="p-3 bg-[#d4a574]/10 rounded-xl w-fit mb-4 group-hover:scale-110 transition-transform">
+              <Brain className="w-8 h-8 text-[#d4a574]" />
+            </div>
+            <h3 className="text-lg font-black text-white mb-2">MENTOR IA</h3>
+            <p className="text-sm text-gray-400">Orientação personalizada</p>
+          </div>
+        </button>
       </div>
 
       {/* Protocolo Rápido */}
-      <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Checklist Diário</h3>
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
+        <h3 className="text-xl font-black text-white mb-4 flex items-center gap-3">
+          <Shield className="w-6 h-6 text-[#d4a574]" />
+          CHECKLIST DIÁRIO
+        </h3>
         <div className="space-y-3">
-          <label className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-[#0f0f0f] rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors">
-            <input
-              type="checkbox"
-              checked={dailyProtocol.dopamine_ritual_completed}
-              onChange={(e) => updateProtocol({ dopamine_ritual_completed: e.target.checked })}
-              className="w-5 h-5 text-orange-600 rounded"
-            />
-            <div className="flex-1">
-              <div className="font-semibold text-sm text-gray-900 dark:text-white">Ritual Matinal de Dopamina</div>
-              <div className="text-xs text-gray-500">Exposição solar + água gelada</div>
-            </div>
-          </label>
-
-          <label className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-[#0f0f0f] rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors">
-            <input
-              type="checkbox"
-              checked={dailyProtocol.workout_completed}
-              onChange={(e) => updateProtocol({ workout_completed: e.target.checked })}
-              className="w-5 h-5 text-orange-600 rounded"
-            />
-            <div className="flex-1">
-              <div className="font-semibold text-sm text-gray-900 dark:text-white">Microtreino de Força</div>
-              <div className="text-xs text-gray-500">15-20 minutos de exercícios compostos</div>
-            </div>
-          </label>
-
-          <label className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-[#0f0f0f] rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors">
-            <input
-              type="checkbox"
-              checked={dailyProtocol.evening_routine_completed}
-              onChange={(e) => updateProtocol({ evening_routine_completed: e.target.checked })}
-              className="w-5 h-5 text-orange-600 rounded"
-            />
-            <div className="flex-1">
-              <div className="font-semibold text-sm text-gray-900 dark:text-white">Rotina Noturna</div>
-              <div className="text-xs text-gray-500">Sem telas + ambiente escuro</div>
-            </div>
-          </label>
+          {[
+            { 
+              key: 'dopamine_ritual_completed', 
+              label: 'Ritual Matinal de Dopamina', 
+              desc: 'Exposição solar + água gelada',
+              points: 80
+            },
+            { 
+              key: 'workout_completed', 
+              label: 'Microtreino de Força', 
+              desc: '15-20 minutos de exercícios compostos',
+              points: 100
+            },
+            { 
+              key: 'evening_routine_completed', 
+              label: 'Rotina Noturna', 
+              desc: 'Sem telas + ambiente escuro',
+              points: 70
+            }
+          ].map((item) => (
+            <label 
+              key={item.key}
+              className="flex items-center gap-4 p-4 bg-[#0f0f0f] rounded-xl cursor-pointer hover:bg-[#1a1a1a] transition-all border border-[#2d4a2b]/20 hover:border-[#2d4a2b]/40"
+            >
+              <input
+                type="checkbox"
+                checked={dailyProtocol[item.key as keyof DailyProtocol] as boolean}
+                onChange={(e) => {
+                  updateProtocol({ [item.key]: e.target.checked })
+                  if (e.target.checked) {
+                    toast.success(`🔥 +${item.points} pontos!`)
+                  }
+                }}
+                className="w-6 h-6 text-[#2d4a2b] rounded-lg border-2 border-[#2d4a2b]/50"
+              />
+              <div className="flex-1">
+                <div className="font-bold text-white flex items-center gap-2">
+                  {item.label}
+                  <span className="text-xs text-[#d4a574] font-bold">+{item.points}</span>
+                </div>
+                <div className="text-sm text-gray-400">{item.desc}</div>
+              </div>
+            </label>
+          ))}
         </div>
       </div>
     </div>
@@ -370,21 +570,21 @@ export default function PrimalNutritionPlanner() {
   const renderMealPlan = () => (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Cardápio Primitivo</h2>
+        <h2 className="text-3xl font-black text-white">CARDÁPIO PRIMITIVO</h2>
         <button
           onClick={generateMealPlan}
           disabled={loading}
-          className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 text-white px-6 py-3 rounded-lg font-semibold transition-all active:scale-95"
+          className="flex items-center gap-2 bg-gradient-to-r from-[#d4a574] to-[#c49563] hover:from-[#e5b685] hover:to-[#d4a574] disabled:from-gray-600 disabled:to-gray-700 text-[#1a1a1a] px-6 py-3 rounded-xl font-black transition-all active:scale-95 shadow-lg"
         >
           {loading ? (
             <>
-              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <div className="w-5 h-5 border-2 border-[#1a1a1a] border-t-transparent rounded-full animate-spin" />
               Gerando...
             </>
           ) : (
             <>
               <Sparkles className="w-5 h-5" />
-              Gerar Novo Cardápio
+              Gerar Cardápio
             </>
           )}
         </button>
@@ -394,93 +594,67 @@ export default function PrimalNutritionPlanner() {
         <>
           {/* Resumo Nutricional */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-4 text-center">
-              <Flame className="w-6 h-6 text-orange-600 mx-auto mb-2" />
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">{mealPlan.total_calories}</div>
-              <div className="text-xs text-gray-500">Calorias</div>
-            </div>
-            <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-4 text-center">
-              <Beef className="w-6 h-6 text-orange-600 mx-auto mb-2" />
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">{mealPlan.total_protein}g</div>
-              <div className="text-xs text-gray-500">Proteína</div>
-            </div>
-            <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-4 text-center">
-              <Zap className="w-6 h-6 text-yellow-600 mx-auto mb-2" />
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">Alta</div>
-              <div className="text-xs text-gray-500">Energia</div>
-            </div>
-            <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-4 text-center">
-              <Brain className="w-6 h-6 text-yellow-600 mx-auto mb-2" />
-              <div className="text-2xl font-bold text-gray-900 dark:text-white">Máximo</div>
-              <div className="text-xs text-gray-500">Foco</div>
-            </div>
+            {[
+              { icon: Flame, value: mealPlan.total_calories, label: 'CALORIAS', color: 'text-orange-500' },
+              { icon: Beef, value: `${mealPlan.total_protein}g`, label: 'PROTEÍNA', color: 'text-[#d4a574]' },
+              { icon: Zap, value: 'ALTA', label: 'ENERGIA', color: 'text-yellow-500' },
+              { icon: Brain, value: 'MÁXIMO', label: 'FOCO', color: 'text-[#d4a574]' }
+            ].map((stat, i) => {
+              const Icon = stat.icon
+              return (
+                <div key={i} className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-4 text-center">
+                  <Icon className={`w-6 h-6 ${stat.color} mx-auto mb-2`} />
+                  <div className={`text-2xl font-black ${stat.color}`}>{stat.value}</div>
+                  <div className="text-xs text-gray-400 font-bold mt-1">{stat.label}</div>
+                </div>
+              )
+            })}
           </div>
 
           {/* Refeições */}
           <div className="space-y-4">
-            {/* Café da Manhã */}
-            <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <Coffee className="w-6 h-6 text-orange-600" />
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Café da Manhã</h3>
-                <span className="ml-auto text-sm text-gray-500">{mealPlan.breakfast.calories} kcal | {mealPlan.breakfast.protein}g proteína</span>
-              </div>
-              <ul className="space-y-2">
-                {mealPlan.breakfast.foods.map((food, i) => (
-                  <li key={i} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                    <Check className="w-4 h-4 text-orange-600" />
-                    {food}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {[
+              { meal: mealPlan.breakfast, icon: Coffee, title: 'CAFÉ DA MANHÃ', color: 'text-orange-500', bg: 'bg-orange-500/10' },
+              { meal: mealPlan.lunch, icon: Beef, title: 'ALMOÇO', color: 'text-[#d4a574]', bg: 'bg-[#d4a574]/10' },
+              { meal: mealPlan.dinner, icon: Moon, title: 'JANTAR', color: 'text-yellow-500', bg: 'bg-yellow-500/10' }
+            ].map((item, i) => {
+              const Icon = item.icon
+              return (
+                <div key={i} className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className={`p-3 ${item.bg} rounded-xl`}>
+                      <Icon className={`w-6 h-6 ${item.color}`} />
+                    </div>
+                    <h3 className="text-lg font-black text-white">{item.title}</h3>
+                    <span className="ml-auto text-sm font-bold text-gray-400">
+                      {item.meal.calories} kcal | {item.meal.protein}g proteína
+                    </span>
+                  </div>
+                  <ul className="space-y-2">
+                    {item.meal.foods.map((food, j) => (
+                      <li key={j} className="flex items-center gap-2 text-gray-300">
+                        <Check className={`w-4 h-4 ${item.color}`} />
+                        {food}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
 
-            {/* Almoço */}
-            <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <Beef className="w-6 h-6 text-orange-600" />
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Almoço</h3>
-                <span className="ml-auto text-sm text-gray-500">{mealPlan.lunch.calories} kcal | {mealPlan.lunch.protein}g proteína</span>
-              </div>
-              <ul className="space-y-2">
-                {mealPlan.lunch.foods.map((food, i) => (
-                  <li key={i} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                    <Check className="w-4 h-4 text-orange-600" />
-                    {food}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Jantar */}
-            <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <Moon className="w-6 h-6 text-yellow-600" />
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Jantar</h3>
-                <span className="ml-auto text-sm text-gray-500">{mealPlan.dinner.calories} kcal | {mealPlan.dinner.protein}g proteína</span>
-              </div>
-              <ul className="space-y-2">
-                {mealPlan.dinner.foods.map((food, i) => (
-                  <li key={i} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                    <Check className="w-4 h-4 text-yellow-600" />
-                    {food}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Snacks */}
             {mealPlan.snacks && (
-              <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
+              <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <Apple className="w-6 h-6 text-orange-600" />
-                  <h3 className="text-lg font-bold text-gray-900 dark:text-white">Lanches</h3>
-                  <span className="ml-auto text-sm text-gray-500">{mealPlan.snacks.calories} kcal</span>
+                  <div className="p-3 bg-[#d4a574]/10 rounded-xl">
+                    <Apple className="w-6 h-6 text-[#d4a574]" />
+                  </div>
+                  <h3 className="text-lg font-black text-white">LANCHES</h3>
+                  <span className="ml-auto text-sm font-bold text-gray-400">{mealPlan.snacks.calories} kcal</span>
                 </div>
                 <ul className="space-y-2">
                   {mealPlan.snacks.foods.map((food, i) => (
-                    <li key={i} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                      <Check className="w-4 h-4 text-orange-600" />
+                    <li key={i} className="flex items-center gap-2 text-gray-300">
+                      <Check className="w-4 h-4 text-[#d4a574]" />
                       {food}
                     </li>
                   ))}
@@ -488,12 +662,21 @@ export default function PrimalNutritionPlanner() {
               </div>
             )}
           </div>
+
+          {/* Botão Compartilhar */}
+          <button
+            onClick={() => setShowShareModal(true)}
+            className="w-full flex items-center justify-center gap-2 bg-[#2d4a2b]/20 hover:bg-[#2d4a2b]/30 text-white border-2 border-[#2d4a2b]/50 px-6 py-4 rounded-xl font-black transition-all"
+          >
+            <Share2 className="w-5 h-5" />
+            COMPARTILHAR PROGRESSO
+          </button>
         </>
       ) : (
-        <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-12 text-center">
-          <Beef className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Nenhum cardápio gerado</h3>
-          <p className="text-gray-500 mb-6">Clique no botão acima para gerar seu cardápio primitivo do dia</p>
+        <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-12 text-center">
+          <Beef className="w-16 h-16 text-gray-600 mx-auto mb-4" />
+          <h3 className="text-xl font-black text-white mb-2">NENHUM CARDÁPIO GERADO</h3>
+          <p className="text-gray-400 mb-6">Clique no botão acima para gerar seu cardápio primitivo</p>
         </div>
       )}
     </div>
@@ -505,138 +688,425 @@ export default function PrimalNutritionPlanner() {
 
   const renderProtocols = () => (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Protocolos Ancestrais</h2>
+      <h2 className="text-3xl font-black text-white">PROTOCOLOS ANCESTRAIS</h2>
 
       {/* Protocolo Matinal */}
-      <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
         <div className="flex items-center gap-3 mb-6">
-          <Sun className="w-6 h-6 text-yellow-600" />
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Ritual Matinal</h3>
+          <div className="p-3 bg-yellow-500/10 rounded-xl">
+            <Sun className="w-6 h-6 text-yellow-500" />
+          </div>
+          <h3 className="text-xl font-black text-white">RITUAL MATINAL</h3>
         </div>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
+            <label className="block text-sm font-bold mb-2 text-gray-300">
               Exposição Solar (minutos)
             </label>
             <input
               type="number"
               value={dailyProtocol.morning_sun_minutes}
               onChange={(e) => updateProtocol({ morning_sun_minutes: parseInt(e.target.value) || 0 })}
-              className="w-full px-4 py-2 bg-gray-50 dark:bg-[#0f0f0f] border border-gray-200 dark:border-gray-800 rounded-lg focus:border-orange-500 focus:outline-none text-gray-900 dark:text-white"
+              className="w-full px-4 py-3 bg-[#0f0f0f] border-2 border-[#2d4a2b]/30 rounded-xl focus:border-[#d4a574] focus:outline-none text-white font-bold"
               placeholder="15-30 minutos"
             />
           </div>
-          <div className="bg-gray-50 dark:bg-[#0f0f0f] rounded-lg p-4">
-            <h4 className="font-semibold text-sm mb-2 text-gray-900 dark:text-white">Protocolo Ideal:</h4>
-            <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
-              <li>• Acordar com o sol (06:00 - 07:00)</li>
-              <li>• 15-30 minutos de exposição solar direta</li>
-              <li>• Água gelada ou banho frio (2-3 minutos)</li>
-              <li>• Respiração profunda (5 minutos)</li>
+          <div className="bg-[#0f0f0f] rounded-xl p-4 border border-[#2d4a2b]/20">
+            <h4 className="font-black text-sm mb-3 text-white flex items-center gap-2">
+              <Target className="w-4 h-4 text-[#d4a574]" />
+              PROTOCOLO IDEAL:
+            </h4>
+            <ul className="space-y-2 text-sm text-gray-400">
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-[#2d4a2b] mt-0.5" />
+                Acordar com o sol (06:00 - 07:00)
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-[#2d4a2b] mt-0.5" />
+                15-30 minutos de exposição solar direta
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-[#2d4a2b] mt-0.5" />
+                Água gelada ou banho frio (2-3 minutos)
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-[#2d4a2b] mt-0.5" />
+                Respiração profunda (5 minutos)
+              </li>
             </ul>
           </div>
         </div>
       </div>
 
       {/* Microtreino */}
-      <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
         <div className="flex items-center gap-3 mb-6">
-          <Dumbbell className="w-6 h-6 text-orange-600" />
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Microtreino de Força</h3>
+          <div className="p-3 bg-[#d4a574]/10 rounded-xl">
+            <Dumbbell className="w-6 h-6 text-[#d4a574]" />
+          </div>
+          <h3 className="text-xl font-black text-white">MICROTREINO DE FORÇA</h3>
         </div>
         <div className="space-y-4">
-          <label className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-[#0f0f0f] rounded-lg cursor-pointer">
+          <label className="flex items-center gap-4 p-4 bg-[#0f0f0f] rounded-xl cursor-pointer border border-[#2d4a2b]/20 hover:border-[#2d4a2b]/40 transition-all">
             <input
               type="checkbox"
               checked={dailyProtocol.workout_completed}
-              onChange={(e) => updateProtocol({ workout_completed: e.target.checked })}
-              className="w-5 h-5 text-orange-600 rounded"
+              onChange={(e) => {
+                updateProtocol({ workout_completed: e.target.checked })
+                if (e.target.checked) toast.success('💪 +100 pontos!')
+              }}
+              className="w-6 h-6 text-[#2d4a2b] rounded-lg border-2 border-[#2d4a2b]/50"
             />
-            <span className="text-gray-900 dark:text-white font-semibold">Treino Concluído</span>
+            <span className="text-white font-black">TREINO CONCLUÍDO</span>
           </label>
-          <div className="bg-gray-50 dark:bg-[#0f0f0f] rounded-lg p-4">
-            <h4 className="font-semibold text-sm mb-2 text-gray-900 dark:text-white">Exercícios Compostos (15-20min):</h4>
-            <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
-              <li>• Agachamento: 3x10</li>
-              <li>• Flexão: 3x15</li>
-              <li>• Levantamento terra: 3x8</li>
-              <li>• Barra fixa: 3x máximo</li>
+          <div className="bg-[#0f0f0f] rounded-xl p-4 border border-[#2d4a2b]/20">
+            <h4 className="font-black text-sm mb-3 text-white flex items-center gap-2">
+              <Swords className="w-4 h-4 text-[#d4a574]" />
+              EXERCÍCIOS COMPOSTOS (15-20min):
+            </h4>
+            <ul className="space-y-2 text-sm text-gray-400">
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-[#2d4a2b] mt-0.5" />
+                Agachamento: 3x10
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-[#2d4a2b] mt-0.5" />
+                Flexão: 3x15
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-[#2d4a2b] mt-0.5" />
+                Levantamento terra: 3x8
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-[#2d4a2b] mt-0.5" />
+                Barra fixa: 3x máximo
+              </li>
             </ul>
           </div>
         </div>
       </div>
 
       {/* Rotina Noturna */}
-      <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
         <div className="flex items-center gap-3 mb-6">
-          <Moon className="w-6 h-6 text-yellow-600" />
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">Rotina Noturna</h3>
+          <div className="p-3 bg-yellow-500/10 rounded-xl">
+            <Moon className="w-6 h-6 text-yellow-500" />
+          </div>
+          <h3 className="text-xl font-black text-white">ROTINA NOTURNA</h3>
         </div>
         <div className="space-y-4">
-          <label className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-[#0f0f0f] rounded-lg cursor-pointer">
+          <label className="flex items-center gap-4 p-4 bg-[#0f0f0f] rounded-xl cursor-pointer border border-[#2d4a2b]/20 hover:border-[#2d4a2b]/40 transition-all">
             <input
               type="checkbox"
               checked={dailyProtocol.evening_routine_completed}
-              onChange={(e) => updateProtocol({ evening_routine_completed: e.target.checked })}
-              className="w-5 h-5 text-yellow-600 rounded"
+              onChange={(e) => {
+                updateProtocol({ evening_routine_completed: e.target.checked })
+                if (e.target.checked) toast.success('🌙 +70 pontos!')
+              }}
+              className="w-6 h-6 text-yellow-500 rounded-lg border-2 border-yellow-500/50"
             />
-            <span className="text-gray-900 dark:text-white font-semibold">Rotina Concluída</span>
+            <span className="text-white font-black">ROTINA CONCLUÍDA</span>
           </label>
-          <div className="bg-gray-50 dark:bg-[#0f0f0f] rounded-lg p-4">
-            <h4 className="font-semibold text-sm mb-2 text-gray-900 dark:text-white">Protocolo para Sono Profundo:</h4>
-            <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
-              <li>• Sem telas 2h antes de dormir</li>
-              <li>• Ambiente totalmente escuro</li>
-              <li>• Temperatura 18-20°C</li>
-              <li>• Leitura ou meditação (20min)</li>
+          <div className="bg-[#0f0f0f] rounded-xl p-4 border border-[#2d4a2b]/20">
+            <h4 className="font-black text-sm mb-3 text-white flex items-center gap-2">
+              <Moon className="w-4 h-4 text-yellow-500" />
+              PROTOCOLO PARA SONO PROFUNDO:
+            </h4>
+            <ul className="space-y-2 text-sm text-gray-400">
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-yellow-500 mt-0.5" />
+                Sem telas 2h antes de dormir
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-yellow-500 mt-0.5" />
+                Ambiente totalmente escuro
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-yellow-500 mt-0.5" />
+                Temperatura 18-20°C
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-4 h-4 text-yellow-500 mt-0.5" />
+                Leitura ou meditação (20min)
+              </li>
             </ul>
           </div>
         </div>
       </div>
 
       {/* Métricas */}
-      <div className="bg-white dark:bg-[#1a1a1a] rounded-xl border border-gray-200 dark:border-gray-800 p-6">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Métricas do Dia</h3>
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
+        <h3 className="text-xl font-black text-white mb-4 flex items-center gap-3">
+          <TrendingUp className="w-6 h-6 text-[#d4a574]" />
+          MÉTRICAS DO DIA
+        </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
-              Qualidade do Sono (1-10)
-            </label>
-            <input
-              type="number"
-              min="1"
-              max="10"
-              value={dailyProtocol.sleep_quality || ''}
-              onChange={(e) => updateProtocol({ sleep_quality: parseInt(e.target.value) || undefined })}
-              className="w-full px-4 py-2 bg-gray-50 dark:bg-[#0f0f0f] border border-gray-200 dark:border-gray-800 rounded-lg focus:border-orange-500 focus:outline-none text-gray-900 dark:text-white"
-            />
+          {[
+            { key: 'sleep_quality', label: 'Qualidade do Sono', icon: Moon },
+            { key: 'energy_level', label: 'Nível de Energia', icon: Zap },
+            { key: 'focus_level', label: 'Nível de Foco', icon: Brain }
+          ].map((metric) => {
+            const Icon = metric.icon
+            return (
+              <div key={metric.key}>
+                <label className="block text-sm font-bold mb-2 text-gray-300 flex items-center gap-2">
+                  <Icon className="w-4 h-4 text-[#d4a574]" />
+                  {metric.label} (1-10)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="10"
+                  value={dailyProtocol[metric.key as keyof DailyProtocol] as number || ''}
+                  onChange={(e) => updateProtocol({ [metric.key]: parseInt(e.target.value) || undefined })}
+                  className="w-full px-4 py-3 bg-[#0f0f0f] border-2 border-[#2d4a2b]/30 rounded-xl focus:border-[#d4a574] focus:outline-none text-white font-bold"
+                />
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+
+  // ============================================
+  // RENDERIZAÇÃO - DESAFIOS
+  // ============================================
+
+  const renderChallenges = () => (
+    <div className="space-y-6">
+      <h2 className="text-3xl font-black text-white">DESAFIOS & CONQUISTAS</h2>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {challenges.map((challenge) => {
+          const Icon = challenge.icon
+          return (
+            <div 
+              key={challenge.id}
+              className={`relative p-6 rounded-2xl border-2 transition-all ${
+                challenge.completed 
+                  ? 'bg-gradient-to-br from-[#2d4a2b]/30 to-[#2d4a2b]/10 border-[#2d4a2b]' 
+                  : 'bg-[#1a1a1a] border-[#2d4a2b]/30 hover:border-[#2d4a2b]/50'
+              }`}
+            >
+              {challenge.completed && (
+                <div className="absolute top-4 right-4">
+                  <div className="p-2 bg-[#2d4a2b] rounded-full">
+                    <Check className="w-5 h-5 text-white" />
+                  </div>
+                </div>
+              )}
+              <div className="flex items-start gap-4">
+                <div className={`p-4 rounded-xl ${challenge.completed ? 'bg-[#2d4a2b]/30' : 'bg-[#d4a574]/10'}`}>
+                  <Icon className={`w-8 h-8 ${challenge.completed ? 'text-[#2d4a2b]' : 'text-[#d4a574]'}`} />
+                </div>
+                <div className="flex-1">
+                  <h4 className="font-black text-white text-lg mb-2">{challenge.title}</h4>
+                  <p className="text-sm text-gray-400 mb-3">{challenge.description}</p>
+                  <div className="flex items-center gap-2">
+                    <Star className="w-5 h-5 text-[#d4a574]" />
+                    <span className="text-lg font-black text-[#d4a574]">+{challenge.points} pontos</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Vídeos Explicativos */}
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
+        <h3 className="text-xl font-black text-white mb-4 flex items-center gap-3">
+          <Video className="w-6 h-6 text-[#d4a574]" />
+          VÍDEOS CURTOS EXPLICATIVOS
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            { title: 'Ritual Matinal', duration: '2:30', thumb: '☀️' },
+            { title: 'Microtreino', duration: '3:15', thumb: '💪' },
+            { title: 'Sono Profundo', duration: '2:45', thumb: '🌙' }
+          ].map((video, i) => (
+            <div key={i} className="bg-[#0f0f0f] rounded-xl p-4 border border-[#2d4a2b]/20 hover:border-[#2d4a2b]/40 cursor-pointer transition-all group">
+              <div className="aspect-video bg-gradient-to-br from-[#2d4a2b]/20 to-[#d4a574]/10 rounded-lg mb-3 flex items-center justify-center text-4xl group-hover:scale-105 transition-transform">
+                {video.thumb}
+              </div>
+              <h4 className="font-bold text-white mb-1">{video.title}</h4>
+              <p className="text-sm text-gray-400">{video.duration}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+
+  // ============================================
+  // RENDERIZAÇÃO - RANKING
+  // ============================================
+
+  const renderRanking = () => (
+    <div className="space-y-6">
+      <h2 className="text-3xl font-black text-white">RANKING GLOBAL</h2>
+
+      {/* Seu Rank */}
+      <div className="bg-gradient-to-br from-[#d4a574]/20 to-[#d4a574]/5 rounded-2xl border-2 border-[#d4a574] p-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="p-4 bg-[#d4a574] rounded-2xl">
+              <Crown className="w-8 h-8 text-[#1a1a1a]" />
+            </div>
+            <div>
+              <div className="text-sm text-gray-400 font-bold">SEU RANK</div>
+              <div className="text-4xl font-black text-white">#{userStats.rank}</div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-sm text-gray-400 font-bold">PONTOS</div>
+            <div className="text-3xl font-black text-[#d4a574]">{userStats.total_points}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Top 10 */}
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-6">
+        <h3 className="text-xl font-black text-white mb-4">TOP 10 GUERREIROS</h3>
+        <div className="space-y-3">
+          {[
+            { rank: 1, name: 'Alpha Warrior', points: 5420, level: 15 },
+            { rank: 2, name: 'Primal Beast', points: 4890, level: 14 },
+            { rank: 3, name: 'Iron Wolf', points: 4320, level: 13 },
+            { rank: 4, name: 'Thunder King', points: 3850, level: 12 },
+            { rank: 5, name: 'Stone Giant', points: 3420, level: 11 }
+          ].map((player) => (
+            <div 
+              key={player.rank}
+              className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${
+                player.rank <= 3
+                  ? 'bg-gradient-to-r from-[#d4a574]/10 to-transparent border-[#d4a574]/30'
+                  : 'bg-[#0f0f0f] border-[#2d4a2b]/20'
+              }`}
+            >
+              <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg ${
+                player.rank === 1 ? 'bg-[#d4a574] text-[#1a1a1a]' :
+                player.rank === 2 ? 'bg-gray-400 text-[#1a1a1a]' :
+                player.rank === 3 ? 'bg-amber-700 text-white' :
+                'bg-[#2d4a2b]/30 text-white'
+              }`}>
+                {player.rank}
+              </div>
+              <div className="flex-1">
+                <div className="font-black text-white">{player.name}</div>
+                <div className="text-sm text-gray-400">Nível {player.level}</div>
+              </div>
+              <div className="text-right">
+                <div className="font-black text-[#d4a574]">{player.points}</div>
+                <div className="text-xs text-gray-400">pontos</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+
+  // ============================================
+  // RENDERIZAÇÃO - MENTOR IA
+  // ============================================
+
+  const renderAIMentor = () => (
+    <div className="space-y-6">
+      <h2 className="text-3xl font-black text-white">MENTOR IA</h2>
+
+      <div className="bg-gradient-to-br from-[#1a1a1a] via-[#2d4a2b]/20 to-[#1a1a1a] rounded-2xl border-2 border-[#d4a574]/30 p-8">
+        <div className="flex items-center gap-4 mb-6">
+          <div className="p-4 bg-[#d4a574]/20 rounded-2xl">
+            <Brain className="w-10 h-10 text-[#d4a574]" />
           </div>
           <div>
-            <label className="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
-              Nível de Energia (1-10)
-            </label>
-            <input
-              type="number"
-              min="1"
-              max="10"
-              value={dailyProtocol.energy_level || ''}
-              onChange={(e) => updateProtocol({ energy_level: parseInt(e.target.value) || undefined })}
-              className="w-full px-4 py-2 bg-gray-50 dark:bg-[#0f0f0f] border border-gray-200 dark:border-gray-800 rounded-lg focus:border-orange-500 focus:outline-none text-gray-900 dark:text-white"
-            />
+            <h3 className="text-2xl font-black text-white">ORIENTAÇÃO PERSONALIZADA</h3>
+            <p className="text-gray-400">Baseado nos seus dados e objetivos</p>
           </div>
-          <div>
-            <label className="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
-              Nível de Foco (1-10)
-            </label>
-            <input
-              type="number"
-              min="1"
-              max="10"
-              value={dailyProtocol.focus_level || ''}
-              onChange={(e) => updateProtocol({ focus_level: parseInt(e.target.value) || undefined })}
-              className="w-full px-4 py-2 bg-gray-50 dark:bg-[#0f0f0f] border border-gray-200 dark:border-gray-800 rounded-lg focus:border-orange-500 focus:outline-none text-gray-900 dark:text-white"
-            />
+        </div>
+
+        <div className="space-y-4">
+          <div className="bg-[#0f0f0f] rounded-xl p-6 border border-[#2d4a2b]/30">
+            <div className="flex items-start gap-3 mb-3">
+              <div className="p-2 bg-[#d4a574]/10 rounded-lg">
+                <Target className="w-5 h-5 text-[#d4a574]" />
+              </div>
+              <div>
+                <h4 className="font-black text-white mb-2">Análise do Seu Progresso</h4>
+                <p className="text-gray-400 text-sm leading-relaxed">
+                  Você está no caminho certo! Seu score diário de {userStats.daily_score} pontos mostra consistência. 
+                  Continue focando nos rituais matinais para maximizar sua energia.
+                </p>
+              </div>
+            </div>
           </div>
+
+          <div className="bg-[#0f0f0f] rounded-xl p-6 border border-[#2d4a2b]/30">
+            <div className="flex items-start gap-3 mb-3">
+              <div className="p-2 bg-[#2d4a2b]/20 rounded-lg">
+                <Zap className="w-5 h-5 text-[#2d4a2b]" />
+              </div>
+              <div>
+                <h4 className="font-black text-white mb-2">Recomendação de Hoje</h4>
+                <p className="text-gray-400 text-sm leading-relaxed">
+                  Aumente sua exposição solar para 30 minutos. Isso vai otimizar sua produção de vitamina D 
+                  e testosterona, melhorando energia e foco.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-[#0f0f0f] rounded-xl p-6 border border-[#2d4a2b]/30">
+            <div className="flex items-start gap-3 mb-3">
+              <div className="p-2 bg-orange-500/10 rounded-lg">
+                <Flame className="w-5 h-5 text-orange-500" />
+              </div>
+              <div>
+                <h4 className="font-black text-white mb-2">Próximo Nível</h4>
+                <p className="text-gray-400 text-sm leading-relaxed">
+                  Faltam apenas 150 pontos para o nível 9! Complete mais 2 desafios diários para desbloquear 
+                  novos protocolos premium.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button className="w-full mt-6 flex items-center justify-center gap-2 bg-gradient-to-r from-[#d4a574] to-[#c49563] hover:from-[#e5b685] hover:to-[#d4a574] text-[#1a1a1a] px-6 py-4 rounded-xl font-black transition-all">
+          <MessageCircle className="w-5 h-5" />
+          CONVERSAR COM MENTOR
+        </button>
+      </div>
+
+      {/* Módulos Premium */}
+      <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#d4a574]/50 p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <Crown className="w-6 h-6 text-[#d4a574]" />
+          <h3 className="text-xl font-black text-white">MÓDULOS PREMIUM</h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[
+            { title: 'Otimização Hormonal', desc: 'Protocolos avançados para testosterona', price: 'R$ 97' },
+            { title: 'Performance Máxima', desc: 'Treinos e nutrição de elite', price: 'R$ 147' },
+            { title: 'Sono Profundo', desc: 'Técnicas ancestrais de recuperação', price: 'R$ 77' },
+            { title: 'Mentalidade Primal', desc: 'Mindset de guerreiro moderno', price: 'R$ 87' }
+          ].map((module, i) => (
+            <div key={i} className="bg-[#0f0f0f] rounded-xl p-5 border border-[#d4a574]/20 hover:border-[#d4a574]/40 transition-all group cursor-pointer">
+              <div className="flex items-start justify-between mb-3">
+                <h4 className="font-black text-white group-hover:text-[#d4a574] transition-colors">{module.title}</h4>
+                <Crown className="w-5 h-5 text-[#d4a574]" />
+              </div>
+              <p className="text-sm text-gray-400 mb-4">{module.desc}</p>
+              <div className="flex items-center justify-between">
+                <span className="text-2xl font-black text-[#d4a574]">{module.price}</span>
+                <button className="px-4 py-2 bg-[#d4a574]/10 hover:bg-[#d4a574]/20 text-[#d4a574] rounded-lg font-bold text-sm transition-all">
+                  Desbloquear
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -648,46 +1118,55 @@ export default function PrimalNutritionPlanner() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0f0f0f] flex items-center justify-center">
+      <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-orange-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Carregando...</p>
+          <div className="w-16 h-16 border-4 border-[#d4a574] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-400 font-bold">Carregando...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0f0f0f]">
+    <div className="min-h-screen bg-[#0f0f0f]">
       <Toaster position="top-right" richColors />
       
       {/* Header */}
-      <header className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#191919] sticky top-0 z-40 backdrop-blur-sm bg-white/80 dark:bg-[#191919]/80">
+      <header className="border-b border-[#2d4a2b]/30 bg-[#1a1a1a]/80 sticky top-0 z-40 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <h1 
-              className="text-2xl sm:text-3xl font-bold tracking-tight cursor-pointer"
+              className="text-2xl sm:text-3xl font-black tracking-tight cursor-pointer"
               onClick={() => setCurrentView('dashboard')}
             >
-              <span className="text-gray-900 dark:text-white">Primal</span>
-              <span className="text-orange-600">Nutrition</span>
+              <span className="text-white">PRIMAL</span>
+              <span className="text-[#d4a574]">NUTRITION</span>
             </h1>
 
             <div className="flex items-center gap-3">
+              {/* Notificações */}
+              <button 
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="relative p-2.5 bg-[#0f0f0f] hover:bg-[#2d4a2b]/20 rounded-xl transition-all border border-[#2d4a2b]/30"
+              >
+                <Bell className="w-5 h-5 text-gray-400" />
+                <span className="absolute top-1 right-1 w-2 h-2 bg-[#d4a574] rounded-full" />
+              </button>
+
               {user ? (
                 <div className="relative group">
-                  <button className="p-2.5 bg-gray-100 dark:bg-[#1a1a1a] hover:bg-gray-200 dark:hover:bg-gray-800 rounded-lg transition-colors">
-                    <User className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                  <button className="p-2.5 bg-[#0f0f0f] hover:bg-[#2d4a2b]/20 rounded-xl transition-all border border-[#2d4a2b]/30">
+                    <User className="w-5 h-5 text-gray-400" />
                   </button>
-                  <div className="absolute right-0 top-full mt-2 w-48 bg-white dark:bg-[#191919] rounded-xl border border-gray-200 dark:border-gray-800 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
-                    <div className="p-3 border-b border-gray-200 dark:border-gray-800">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                  <div className="absolute right-0 top-full mt-2 w-48 bg-[#1a1a1a] rounded-xl border-2 border-[#2d4a2b]/30 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
+                    <div className="p-3 border-b border-[#2d4a2b]/30">
+                      <p className="text-sm font-bold text-white truncate">
                         {user.email}
                       </p>
                     </div>
                     <button
                       onClick={() => signOut()}
-                      className="w-full flex items-center gap-2 px-4 py-3 text-sm text-red-600 hover:bg-gray-50 dark:hover:bg-[#0f0f0f] transition-colors"
+                      className="w-full flex items-center gap-2 px-4 py-3 text-sm text-red-500 hover:bg-[#0f0f0f] transition-colors font-bold"
                     >
                       <LogOut className="w-4 h-4" />
                       Sair
@@ -698,13 +1177,13 @@ export default function PrimalNutritionPlanner() {
                 <div className="flex items-center gap-2">
                   <Link 
                     href="/login"
-                    className="px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-orange-600 transition-colors"
+                    className="px-4 py-2 text-sm font-bold text-gray-400 hover:text-[#d4a574] transition-colors"
                   >
                     Entrar
                   </Link>
                   <Link 
                     href="/signup"
-                    className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-semibold text-sm transition-all active:scale-95"
+                    className="px-4 py-2 bg-gradient-to-r from-[#d4a574] to-[#c49563] hover:from-[#e5b685] hover:to-[#d4a574] text-[#1a1a1a] rounded-xl font-black text-sm transition-all"
                   >
                     Criar Conta
                   </Link>
@@ -715,39 +1194,30 @@ export default function PrimalNutritionPlanner() {
 
           {/* Navigation */}
           <nav className="flex items-center gap-2 mt-4 overflow-x-auto pb-2">
-            <button
-              onClick={() => setCurrentView("dashboard")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all whitespace-nowrap ${
-                currentView === "dashboard"
-                  ? 'bg-orange-600 text-white shadow-lg'
-                  : 'bg-gray-100 dark:bg-[#1a1a1a] text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-800'
-              }`}
-            >
-              <Target className="w-4 h-4" />
-              Dashboard
-            </button>
-            <button
-              onClick={() => setCurrentView("meal-plan")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all whitespace-nowrap ${
-                currentView === "meal-plan"
-                  ? 'bg-orange-600 text-white shadow-lg'
-                  : 'bg-gray-100 dark:bg-[#1a1a1a] text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-800'
-              }`}
-            >
-              <Beef className="w-4 h-4" />
-              Cardápio
-            </button>
-            <button
-              onClick={() => setCurrentView("protocols")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all whitespace-nowrap ${
-                currentView === "protocols"
-                  ? 'bg-orange-600 text-white shadow-lg'
-                  : 'bg-gray-100 dark:bg-[#1a1a1a] text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-800'
-              }`}
-            >
-              <Sun className="w-4 h-4" />
-              Protocolos
-            </button>
+            {[
+              { view: 'dashboard', icon: Target, label: 'DASHBOARD' },
+              { view: 'meal-plan', icon: Beef, label: 'CARDÁPIO' },
+              { view: 'protocols', icon: Sun, label: 'PROTOCOLOS' },
+              { view: 'challenges', icon: Trophy, label: 'DESAFIOS' },
+              { view: 'ranking', icon: Crown, label: 'RANKING' },
+              { view: 'ai-mentor', icon: Brain, label: 'MENTOR IA' }
+            ].map((item) => {
+              const Icon = item.icon
+              return (
+                <button
+                  key={item.view}
+                  onClick={() => setCurrentView(item.view as any)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl font-black text-sm transition-all whitespace-nowrap ${
+                    currentView === item.view
+                      ? 'bg-gradient-to-r from-[#d4a574] to-[#c49563] text-[#1a1a1a] shadow-lg'
+                      : 'bg-[#0f0f0f] text-gray-400 hover:bg-[#2d4a2b]/20 border border-[#2d4a2b]/30'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {item.label}
+                </button>
+              )
+            })}
           </nav>
         </div>
       </header>
@@ -757,13 +1227,42 @@ export default function PrimalNutritionPlanner() {
         {currentView === "dashboard" && renderDashboard()}
         {currentView === "meal-plan" && renderMealPlan()}
         {currentView === "protocols" && renderProtocols()}
+        {currentView === "challenges" && renderChallenges()}
+        {currentView === "ranking" && renderRanking()}
+        {currentView === "ai-mentor" && renderAIMentor()}
       </main>
 
+      {/* Modal de Compartilhamento */}
+      {showShareModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-8 max-w-md w-full">
+            <h3 className="text-2xl font-black text-white mb-4">COMPARTILHAR PROGRESSO</h3>
+            <p className="text-gray-400 mb-6">
+              Mostre seu progresso para seus amigos e inspire outros guerreiros!
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={shareProgress}
+                className="flex-1 bg-gradient-to-r from-[#d4a574] to-[#c49563] hover:from-[#e5b685] hover:to-[#d4a574] text-[#1a1a1a] px-6 py-3 rounded-xl font-black transition-all"
+              >
+                Compartilhar
+              </button>
+              <button
+                onClick={() => setShowShareModal(false)}
+                className="px-6 py-3 bg-[#0f0f0f] hover:bg-[#2d4a2b]/20 text-gray-400 rounded-xl font-bold transition-all border border-[#2d4a2b]/30"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Footer */}
-      <footer className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-[#191919] mt-12">
+      <footer className="border-t border-[#2d4a2b]/30 bg-[#1a1a1a] mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="text-center text-sm text-gray-500">
-            © 2024 Primal Nutrition Planner. Dieta ancestral para máxima performance.
+          <div className="text-center text-sm text-gray-500 font-bold">
+            © 2024 PRIMAL NUTRITION. Dieta ancestral para máxima performance.
           </div>
         </div>
       </footer>

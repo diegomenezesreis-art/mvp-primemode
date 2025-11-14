@@ -2,8 +2,9 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { Flame, Loader2, CheckCircle, Trophy, Target, Zap } from 'lucide-react'
+import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
-import { Flame, Target, Brain, Zap } from 'lucide-react'
 
 export default function WelcomePage() {
   const router = useRouter()
@@ -17,91 +18,98 @@ export default function WelcomePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0f0f0f] flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-orange-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">Carregando...</p>
-        </div>
+      <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-[#d4a574] animate-spin" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-600 to-red-700 flex items-center justify-center p-4">
-      <div className="max-w-4xl w-full">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <h1 className="text-5xl font-bold text-white mb-4">
-            Bem-vindo ao <span className="text-yellow-300">PrimeMode</span>
+    <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl">
+        {/* Success Icon */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center p-6 bg-gradient-to-br from-[#2d4a2b]/30 to-[#2d4a2b]/10 rounded-3xl border-2 border-[#2d4a2b] mb-6 animate-pulse">
+            <CheckCircle className="w-16 h-16 text-[#2d4a2b]" />
+          </div>
+          <h1 className="text-4xl font-black text-white mb-3">
+            BEM-VINDO, GUERREIRO!
           </h1>
-          <p className="text-xl text-white/90">
-            Sua jornada para performance máxima começa agora
+          <p className="text-xl text-gray-400 font-medium">
+            Sua jornada ancestral começa agora
           </p>
         </div>
 
-        {/* Cards de Features */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
-          <div className="bg-white dark:bg-[#191919] rounded-2xl p-8 shadow-2xl">
-            <div className="w-16 h-16 bg-orange-50 dark:bg-orange-950/20 rounded-xl flex items-center justify-center mb-4">
-              <Brain className="w-8 h-8 text-orange-600" />
+        {/* Welcome Card */}
+        <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-8 mb-6">
+          <div className="flex items-center gap-4 mb-6">
+            <div className="p-4 bg-[#d4a574]/10 rounded-2xl">
+              <Flame className="w-8 h-8 text-[#d4a574]" />
             </div>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-              Foco Intenso
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400">
-              Timer Pomodoro avançado para sessões de concentração máxima e produtividade real.
-            </p>
+            <div>
+              <h2 className="text-2xl font-black text-white">PRIMAL NUTRITION</h2>
+              <p className="text-gray-400 font-medium">Dieta ancestral para máxima performance</p>
+            </div>
           </div>
 
-          <div className="bg-white dark:bg-[#191919] rounded-2xl p-8 shadow-2xl">
-            <div className="w-16 h-16 bg-yellow-50 dark:bg-yellow-950/20 rounded-xl flex items-center justify-center mb-4">
-              <Target className="w-8 h-8 text-yellow-600" />
+          <div className="space-y-4">
+            <div className="bg-[#0f0f0f] rounded-xl p-4 border border-[#2d4a2b]/20">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-[#d4a574]/10 rounded-lg">
+                  <Target className="w-5 h-5 text-[#d4a574]" />
+                </div>
+                <div>
+                  <h3 className="font-black text-white mb-1">Cardápios Primitivos</h3>
+                  <p className="text-sm text-gray-400">
+                    Gere planos alimentares otimizados com carne vermelha, gordura animal, frutas, mel e ovos
+                  </p>
+                </div>
+              </div>
             </div>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-              Metas Claras
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400">
-              Defina e acompanhe suas metas diárias com sistema de tracking completo.
-            </p>
-          </div>
 
-          <div className="bg-white dark:bg-[#191919] rounded-2xl p-8 shadow-2xl">
-            <div className="w-16 h-16 bg-orange-50 dark:bg-orange-950/20 rounded-xl flex items-center justify-center mb-4">
-              <Flame className="w-8 h-8 text-orange-600" />
+            <div className="bg-[#0f0f0f] rounded-xl p-4 border border-[#2d4a2b]/20">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-[#2d4a2b]/20 rounded-lg">
+                  <Trophy className="w-5 h-5 text-[#2d4a2b]" />
+                </div>
+                <div>
+                  <h3 className="font-black text-white mb-1">Protocolos Ancestrais</h3>
+                  <p className="text-sm text-gray-400">
+                    Rituais diários de exposição solar, microtreinos e rotinas para sono profundo
+                  </p>
+                </div>
+              </div>
             </div>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-              Biohacking
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400">
-              Monitore sono, hidratação, exposição solar e outras métricas vitais.
-            </p>
-          </div>
 
-          <div className="bg-white dark:bg-[#191919] rounded-2xl p-8 shadow-2xl">
-            <div className="w-16 h-16 bg-yellow-50 dark:bg-yellow-950/20 rounded-xl flex items-center justify-center mb-4">
-              <Zap className="w-8 h-8 text-yellow-600" />
+            <div className="bg-[#0f0f0f] rounded-xl p-4 border border-[#2d4a2b]/20">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-orange-500/10 rounded-lg">
+                  <Zap className="w-5 h-5 text-orange-500" />
+                </div>
+                <div>
+                  <h3 className="font-black text-white mb-1">Gamificação Completa</h3>
+                  <p className="text-sm text-gray-400">
+                    Score diário, desafios, ranking global e sistema de pontos para manter você motivado
+                  </p>
+                </div>
+              </div>
             </div>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-              Energia Total
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400">
-              Otimize seus níveis de energia com insights baseados em dados reais.
-            </p>
           </div>
         </div>
 
-        {/* CTA */}
-        <div className="text-center">
-          <button
-            onClick={() => router.push('/')}
-            className="bg-white hover:bg-gray-100 text-orange-600 py-4 px-12 rounded-xl font-bold text-lg transition-all active:scale-95 shadow-2xl"
-          >
-            Começar Agora
-          </button>
-          <p className="text-white/80 mt-4 text-sm">
-            Todos os seus dados são sincronizados automaticamente
-          </p>
-        </div>
+        {/* CTA Button */}
+        <Link
+          href="/"
+          className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#d4a574] to-[#c49563] hover:from-[#e5b685] hover:to-[#d4a574] text-[#1a1a1a] px-8 py-5 rounded-xl font-black text-lg transition-all active:scale-95 shadow-lg"
+        >
+          <Flame className="w-6 h-6" />
+          COMEÇAR AGORA
+        </Link>
+
+        {/* Footer */}
+        <p className="text-center text-sm text-gray-500 font-medium mt-6">
+          Você ganhou +100 pontos de boas-vindas! 🔥
+        </p>
       </div>
     </div>
   )

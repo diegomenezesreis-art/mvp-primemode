@@ -1,16 +1,17 @@
 "use client"
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { Mail, Lock, Loader2, ArrowLeft, Flame } from 'lucide-react'
-import { toast, Toaster } from 'sonner'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { Flame, Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react'
+import { toast, Toaster } from 'sonner'
 
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -25,8 +26,10 @@ export default function LoginPage() {
 
       if (error) throw error
 
-      toast.success('Login realizado com sucesso!')
-      router.push('/')
+      if (data.user) {
+        toast.success('Login realizado com sucesso!')
+        router.push('/')
+      }
     } catch (error: any) {
       toast.error(error.message || 'Erro ao fazer login')
     } finally {
@@ -35,95 +38,126 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-600 to-red-700 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center p-4">
       <Toaster position="top-right" richColors />
       
       <div className="w-full max-w-md">
-        {/* Logo e Título */}
+        {/* Logo/Header */}
         <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 text-white hover:opacity-80 transition-opacity mb-6">
-            <ArrowLeft className="w-5 h-5" />
-            Voltar
-          </Link>
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <Flame className="w-10 h-10 text-white" />
-            <h1 className="text-4xl font-bold text-white">
-              Primal<span className="text-yellow-300">Nutrition</span>
-            </h1>
+          <div className="inline-flex items-center justify-center p-4 bg-gradient-to-br from-[#d4a574]/20 to-[#d4a574]/5 rounded-2xl border-2 border-[#d4a574]/30 mb-4">
+            <Flame className="w-12 h-12 text-[#d4a574]" />
           </div>
-          <p className="text-white/80">Entre na sua conta</p>
+          <h1 className="text-3xl font-black text-white mb-2">
+            PRIMAL<span className="text-[#d4a574]">NUTRITION</span>
+          </h1>
+          <p className="text-gray-400 font-medium">Entre na sua conta</p>
         </div>
 
-        {/* Card de Login */}
-        <div className="bg-white dark:bg-[#191919] rounded-2xl shadow-2xl p-8">
+        {/* Form */}
+        <div className="bg-[#1a1a1a] rounded-2xl border-2 border-[#2d4a2b]/30 p-8">
           <form onSubmit={handleLogin} className="space-y-6">
             {/* Email */}
             <div>
-              <label className="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
+              <label className="block text-sm font-bold text-gray-300 mb-2">
                 Email
               </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-[#0f0f0f] border border-gray-200 dark:border-gray-800 rounded-lg focus:border-orange-500 focus:outline-none text-gray-900 dark:text-white"
-                  placeholder="seu@email.com"
                   required
+                  className="w-full pl-12 pr-4 py-3 bg-[#0f0f0f] border-2 border-[#2d4a2b]/30 rounded-xl focus:border-[#d4a574] focus:outline-none text-white font-medium transition-colors"
+                  placeholder="seu@email.com"
                 />
               </div>
             </div>
 
-            {/* Senha */}
+            {/* Password */}
             <div>
-              <label className="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
+              <label className="block text-sm font-bold text-gray-300 mb-2">
                 Senha
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-[#0f0f0f] border border-gray-200 dark:border-gray-800 rounded-lg focus:border-orange-500 focus:outline-none text-gray-900 dark:text-white"
-                  placeholder="••••••••"
                   required
-                  minLength={6}
+                  className="w-full pl-12 pr-12 py-3 bg-[#0f0f0f] border-2 border-[#2d4a2b]/30 rounded-xl focus:border-[#d4a574] focus:outline-none text-white font-medium transition-colors"
+                  placeholder="••••••••"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-400 transition-colors"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-5 h-5" />
+                  ) : (
+                    <Eye className="w-5 h-5" />
+                  )}
+                </button>
               </div>
             </div>
 
-            {/* Botão de Login */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 text-white py-3 px-6 rounded-lg font-semibold transition-all active:scale-95 flex items-center justify-center gap-2"
-            >
-              {loading && <Loader2 className="w-5 h-5 animate-spin" />}
-              Entrar
-            </button>
-
-            {/* Links */}
-            <div className="text-center space-y-2">
+            {/* Forgot Password */}
+            <div className="text-right">
               <Link
                 href="/reset-password"
-                className="text-sm text-gray-500 hover:text-orange-600 transition-colors block"
+                className="text-sm font-bold text-[#d4a574] hover:text-[#e5b685] transition-colors"
               >
                 Esqueceu a senha?
               </Link>
-              <div className="text-sm text-gray-500">
-                Não tem conta?{' '}
-                <Link
-                  href="/signup"
-                  className="text-orange-600 hover:text-orange-700 font-semibold"
-                >
-                  Criar conta
-                </Link>
-              </div>
             </div>
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#d4a574] to-[#c49563] hover:from-[#e5b685] hover:to-[#d4a574] disabled:from-gray-600 disabled:to-gray-700 text-[#1a1a1a] px-6 py-4 rounded-xl font-black transition-all active:scale-95 shadow-lg"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Entrando...
+                </>
+              ) : (
+                'ENTRAR'
+              )}
+            </button>
           </form>
+
+          {/* Divider */}
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-[#2d4a2b]/30"></div>
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="px-4 bg-[#1a1a1a] text-gray-500 font-bold">OU</span>
+            </div>
+          </div>
+
+          {/* Sign Up Link */}
+          <div className="text-center">
+            <p className="text-gray-400 font-medium">
+              Não tem uma conta?{' '}
+              <Link
+                href="/signup"
+                className="text-[#d4a574] hover:text-[#e5b685] font-black transition-colors"
+              >
+                Criar conta
+              </Link>
+            </p>
+          </div>
         </div>
+
+        {/* Footer */}
+        <p className="text-center text-sm text-gray-500 font-medium mt-6">
+          Dieta ancestral para máxima performance
+        </p>
       </div>
     </div>
   )
